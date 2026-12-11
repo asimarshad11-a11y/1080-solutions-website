@@ -99,3 +99,27 @@ assert.equal(deliveries, 1);
 console.log(
   "Contact hardening tests passed: header injection, malformed requests, body limits and Unicode.",
 );
+
+const nativeRequest = (values = payload) =>
+  new Request("https://www.1080solutions.co.uk/api/contact", {
+    method: "POST",
+    headers: { origin: "https://www.1080solutions.co.uk" },
+    body: new URLSearchParams(values),
+  });
+const nativeResult = await handleContact(
+  nativeRequest({ ...payload, name: "A & B", message: "Room + lighting\r\nGlasgow" }),
+  accepted,
+);
+assert.equal(nativeResult.status, 303);
+assert.equal(nativeResult.headers.get("location"), "/contact?enquiry=sent#enquiry");
+assert.match(sent.text, /A & B/);
+assert.match(sent.text, /Room \+ lighting\nGlasgow/);
+const invalid = await handleContact(nativeRequest({ ...payload, email: "bad" }), track);
+assert.equal(invalid.status, 400);
+assert.equal(deliveries, 1);
+const failure = await handleContact(nativeRequest(), async () => false);
+assert.equal(failure.status, 502);
+assert.match(failure.headers.get("content-type"), /text\/html/);
+assert.match(await failure.text(), /mailto:sales@1080solutions.co.uk/);
+assert.equal((await handleContact(nativeRequest({ ...payload, message: "界".repeat(5000) }), accepted)).status, 303);
+console.log("Native contact submission, redirect and error tests passed.");
