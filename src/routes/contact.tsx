@@ -7,6 +7,8 @@ import { EMAIL, PHONE_DISPLAY, PHONE_TEL } from "@/lib/site";
 import { submitContact } from "@/lib/contact-submit";
 
 export const Route = createFileRoute("/contact")({
+  validateSearch: (search: Record<string, unknown>): { enquiry?: string } =>
+    search.enquiry === "sent" ? { enquiry: "sent" } : {},
   head: () =>
     seoHead({
       title: "Contact 1080 Solutions | Smart Home Glasgow",
@@ -25,7 +27,8 @@ const inputCls =
   "w-full rounded-sm border border-input bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-ring";
 
 function ContactPage() {
-  const [sent, setSent] = useState(false);
+  const { enquiry } = Route.useSearch();
+  const [sent, setSent] = useState(enquiry === "sent");
 
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -123,6 +126,8 @@ function ContactPage() {
               A few details help us point you to the right engineer.
             </p>
             <form
+              method="post"
+              action="/api/contact"
               className="mt-6 grid gap-4"
               onSubmit={handleSubmit}
               onInput={() => setSent(false)}
@@ -210,7 +215,7 @@ function ContactPage() {
                 </p>
               )}
               {sent && (
-                <p className="text-sm text-muted-foreground" role="status">
+                <p id="enquiry" className="mt-4 scroll-mt-32 text-foreground" role="status">
                   Thank you. Your enquiry has been sent. We'll reply within one working day.
                 </p>
               )}
