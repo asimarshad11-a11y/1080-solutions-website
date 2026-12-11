@@ -50,9 +50,8 @@ function AboutPage() {
                 and Central Scotland and more than 200 residences completed.
               </p>
               <p>
-                1080 Solutions Ltd supports the brand as our marketing entity, with Algo AV Limited
-                as the parent company behind the wider operation. For clients, architects and
-                contractors, the name on the project remains 1080 Solutions.
+                1080 Solutions is a trading name of Algo AV Limited, registered in Scotland
+                under company number SC824474.
               </p>
               <p>
                 We work alongside architects, interior designers and main contractors from first
