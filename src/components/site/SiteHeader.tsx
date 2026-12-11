@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, Menu, Phone, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PHONE_DISPLAY, PHONE_TEL, SERVICES } from "@/lib/site";
 
 const TOP_NAV = [
@@ -13,6 +13,31 @@ const TOP_NAV = [
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
 
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const services = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    const reset = () => {
+      setOpen(false);
+      if (services.current) services.current.open = false;
+    };
+    const dismiss = (event: Event) => {
+      const panel = services.current;
+      if (panel?.open && event.target instanceof Node && !panel.contains(event.target)) {
+        panel.open = false;
+      }
+    };
+    desktop.addEventListener("change", reset);
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    return () => {
+      desktop.removeEventListener("change", reset);
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+    };
+  }, []);
+
   useEffect(() => {
     document.body.style.overflow = open ? "hidden" : "";
     return () => {
@@ -21,7 +46,21 @@ export function SiteHeader() {
   }, [open]);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border bg-background/85 backdrop-blur-md">
+    <header
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        if (open) {
+          setOpen(false);
+          menuButton.current?.focus();
+        } else if (services.current?.open) {
+          services.current.open = false;
+          services.current.querySelector("summary")?.focus();
+        }
+      }}
+      onBlur={(event) => {
+        if (open && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+      className="sticky top-0 z-50 border-b border-border bg-background/85 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:h-20 lg:px-8">
         <Link
           to="/"
@@ -53,23 +92,22 @@ export function SiteHeader() {
             </Link>
           ))}
 
-          <div className="group relative">
-            <button
-              type="button"
-              className="flex items-center gap-1 rounded-sm px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-              aria-haspopup="true"
-            >
+          <details ref={services} className="group relative">
+            <summary className="flex cursor-pointer list-none items-center gap-1 rounded-sm px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground [&::-webkit-details-marker]:hidden">
               Services
               <ChevronDown
-                className="h-3.5 w-3.5 transition-transform group-hover:rotate-180"
+                className="h-3.5 w-3.5 transition-transform group-open:rotate-180"
                 aria-hidden
               />
-            </button>
-            <div className="invisible absolute left-1/2 top-full z-50 w-[34rem] -translate-x-1/2 pt-3 opacity-0 transition-all duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
+            </summary>
+            <div className="absolute left-1/2 top-full z-50 max-h-[75dvh] w-[34rem] -translate-x-1/2 overflow-y-auto pt-3">
               <div className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-popover p-3 shadow-2xl shadow-black/50">
                 {SERVICES.map((s) => (
                   <Link
-                    key={s.to}
+                    onClick={() => {
+                      if (services.current) services.current.open = false;
+                    }}
+                    key={s.label}
                     to={s.to}
                     className="rounded-md px-3 py-2.5 transition-colors hover:bg-accent"
                   >
@@ -79,7 +117,7 @@ export function SiteHeader() {
                 ))}
               </div>
             </div>
-          </div>
+          </details>
 
           {TOP_NAV.slice(1).map((item) => (
             <Link
@@ -110,6 +148,7 @@ export function SiteHeader() {
           <button
             type="button"
             className="grid h-10 w-10 place-items-center rounded-sm border border-border text-foreground lg:hidden"
+            ref={menuButton}
             onClick={() => setOpen((v) => !v)}
             aria-label={open ? "Close menu" : "Open menu"}
             aria-expanded={open}
@@ -120,7 +159,7 @@ export function SiteHeader() {
       </div>
 
       {open && (
-        <div className="fixed inset-x-0 top-16 bottom-0 z-40 overflow-y-auto border-t border-border bg-background lg:hidden">
+        <div className="absolute inset-x-0 top-full h-[calc(100dvh-4rem)] z-40 overflow-y-auto border-t border-border bg-background lg:hidden">
           <nav className="mx-auto max-w-7xl px-4 py-6 sm:px-6" aria-label="Mobile">
             <div className="grid gap-1">
               {[...TOP_NAV, { label: "Contact", to: "/contact" }].map((item) => (
@@ -138,7 +177,7 @@ export function SiteHeader() {
             <div className="mt-2 grid gap-1 sm:grid-cols-2">
               {SERVICES.map((s) => (
                 <Link
-                  key={s.to}
+                  key={s.label}
                   to={s.to}
                   onClick={() => setOpen(false)}
                   className="rounded-md px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
