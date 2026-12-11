@@ -28,13 +28,13 @@ async function sendGmail(mail: EnquiryMail): Promise<boolean> {
 const json = (body: object, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
-const maxBodyBytes = 24000;
+
 const hasControlCharacters = (value: string) =>
   Array.from(value).some(
     (character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
   );
 
-async function readBody(request: Request): Promise<string | null> {
+async function readBody(request: Request, maxBodyBytes: number): Promise<string | null> {
   if (Number(request.headers.get("content-length")) > maxBodyBytes) return null;
   const reader = request.body?.getReader();
   if (!reader) return "";
@@ -64,21 +64,46 @@ export async function handleContact(
   if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
   if (request.headers.get("origin") !== new URL(request.url).origin)
     return json({ error: "Invalid origin." }, 403);
-  if (
-    request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json"
-  )
-    return json({ error: "Invalid request." }, 415);
+  const type = request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
+  const native = type === "application/x-www-form-urlencoded";
+  if (!native && type !== "application/json") return json({ error: "Invalid request." }, 415);
+
+  function reply(body: { ok?: boolean; error?: string }, status = 200) {
+    if (!native) return json(body, status);
+    const headers = new Headers({ "Cache-Control": "no-store" });
+    if (body.ok) {
+      headers.set("Location", "/contact?enquiry=sent#enquiry");
+      return new Response(null, { status: 303, headers });
+    }
+    headers.set("Content-Type", "text/html; charset=utf-8");
+    const reason = status === 413 ? "Please shorten your message." :
+      status === 400 ? "Please check your name, email and project details." :
+      "Please try again later or contact us directly.";
+    return new Response(`<!doctype html><html lang="en-GB"><head>
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>Enquiry unsuccessful | 1080 Solutions</title></head>
+      <body><main><h1>We could not send your enquiry</h1><p>${reason}</p>
+      <p>Use your browser's Back button to return to the form.</p>
+      <p><a href="mailto:sales@1080solutions.co.uk">sales@1080solutions.co.uk</a>
+      or <a href="tel:08007720012">0800 772 0012</a></p>
+      <a href="/contact">Contact 1080 Solutions</a></main></body></html>`, { status, headers });
+  }
+
   let data: Record<string, unknown>;
   try {
-    const text = await readBody(request);
-    if (text === null) return json({ error: "Your enquiry is too long." }, 413);
-    data = JSON.parse(text);
+    const text = await readBody(request, native ? 72000 : 24000);
+    if (text === null) return reply({ error: "Your enquiry is too long." }, 413);
+    // Percent encoding can triple the byte length of UTF-8 form values.
+    data = native ? Object.fromEntries(new URLSearchParams(text)) : JSON.parse(text);
+    if (native && typeof data.message === "string") {
+      data.message = data.message.replace(/\r\n/g, "\n");
+    }
   } catch {
-    return json({ error: "Invalid request." }, 400);
+    return reply({ error: "Invalid request." }, 400);
   }
   if (!data || typeof data !== "object" || Array.isArray(data))
-    return json({ error: "Invalid request." }, 400);
-  if (data["website"]) return json({ ok: true });
+    return reply({ error: "Invalid request." }, 400);
+  if (data["website"]) return reply({ ok: true });
   const { name, email, phone = "", message } = data;
   if (
     typeof name !== "string" ||
@@ -95,12 +120,12 @@ export async function handleContact(
     !message.trim() ||
     message.length > 5000
   ) {
-    return json({ error: "Please check your name, email and project details." }, 400);
+    return reply({ error: "Please check your name, email and project details." }, 400);
   }
   const user = process.env["GMAIL_SMTP_USER"];
   const password = process.env["GMAIL_SMTP_APP_PASSWORD"];
   if (!user || !password)
-    return json(
+    return reply(
       {
         error:
           "We could not send your enquiry. Please email sales@1080solutions.co.uk or call 0800 772 0012.",
@@ -116,16 +141,16 @@ export async function handleContact(
       text: `Name: ${name.trim()}\nEmail: ${email}\nPhone: ${phone || "Not provided"}\n\n${message.trim()}`,
     });
     if (!accepted)
-      return json(
+      return reply(
         {
           error:
             "We could not send your enquiry. Please try again or email sales@1080solutions.co.uk.",
         },
         502,
       );
-    return json({ ok: true });
+    return reply({ ok: true });
   } catch {
-    return json(
+    return reply(
       {
         error:
           "We could not send your enquiry. Please try again or email sales@1080solutions.co.uk.",
