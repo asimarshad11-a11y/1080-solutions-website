@@ -7,13 +7,11 @@ import {
   EMAIL,
   FACEBOOK_URL,
   INSTAGRAM_URL,
-  PARENT_COMPANY_NUMBER,
   PHONE_DISPLAY,
   PHONE_TEL,
   SERVICES,
-  SITE_MARKETING_ENTITY,
+  SITE_LEGAL_NAME,
   SITE_NAME,
-  SITE_PARENT_COMPANY,
 } from "@/lib/site";
 
 export function SiteFooter() {
@@ -134,10 +132,11 @@ export function SiteFooter() {
             © {new Date().getFullYear()} {SITE_NAME}. All rights reserved.
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            {SITE_MARKETING_ENTITY} · Registered in {COMPANY_JURISDICTION} · Company no. {COMPANY_NUMBER}
+            {SITE_NAME} is a trading name of {SITE_LEGAL_NAME}, registered in {COMPANY_JURISDICTION}{" "}
+            under company number {COMPANY_NUMBER}.
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Parent company: {SITE_PARENT_COMPANY} · Company no. {PARENT_COMPANY_NUMBER}
+            Registered office: 13 Granville Street, Glasgow, Scotland, G3 7EE.
           </p>
         </div>
       </div>

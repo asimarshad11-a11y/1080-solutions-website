@@ -153,13 +153,13 @@ for (const url of urls) {
   );
   check(ogImage.startsWith(`${ORIGIN}/`), `${path}: absolute og:image is missing`);
   check(twitterImage === ogImage, `${path}: Twitter image must match og:image`);
-  check(html.includes("1080 Solutions Ltd"), `${path}: marketing entity is missing`);
-  check(html.includes("SC566054"), `${path}: 1080 Solutions company number is missing`);
-  check(
-    html.includes("Parent company: <!-- -->Algo AV Limited"),
-    `${path}: parent company is missing`,
-  );
-  check(html.includes("SC824474"), `${path}: parent company number is missing`);
+  check(html.includes("Algo AV Limited") && html.includes("SC824474"), `${path}: legal details missing`);
+  check(!html.includes("SC566054"), `${path}: unrelated company number`);
+  check(html.includes('href="#main-content"') && html.includes('id="main-content"'), `${path}: skip link missing`);
+  if (path === "/contact") {
+    const form = html.match(/<form\b[^>]*>/i)?.[0] ?? "";
+    check(form.includes('method="post"') && form.includes('action="/api/contact"'), "Native POST missing");
+  }
   check(
     html.includes("https://www.instagram.com/1080solutionsltd/"),
     `${path}: Instagram link is missing`,
@@ -189,8 +189,8 @@ for (const asset of responsiveAssets) {
 const business = home?.nodes.find((node) => node["@type"] === "ProfessionalService");
 check(business?.["@id"] === `${ORIGIN}/#business`, "business @id is incorrect");
 check(business?.name === "1080 Solutions", "business name is incorrect");
-check(business?.legalName === "1080 Solutions Ltd", "business legalName is incorrect");
-check(business?.identifier?.value === "SC566054", "Companies House identifier is incorrect");
+check(business?.legalName === "Algo AV Limited", "business legalName is incorrect");
+check(business?.identifier?.value === "SC824474", "Companies House identifier is incorrect");
 check(
   business?.identifier?.propertyID === "Companies House",
   "Companies House identifier property is incorrect",
